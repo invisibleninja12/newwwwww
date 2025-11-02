@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compound Analysis: Lipinski Rule vs Pa Value</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .plot-title {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #333;
+        }
+        .axis-label {
+            font-size: 14px;
+            font-weight: bold;
+        }
+        .quadrant-label {
+            font-size: 12px;
+            font-weight: bold;
+            text-anchor: middle;
+            fill: #666;
+        }
+        .tooltip {
+            position: absolute;
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            border-radius: 5px;
+            pointer-events: none;
+            font-size: 12px;
+            max-width: 300px;
+        }
+        .legend {
+            font-size: 12px;
+        }
+        .instructions {
+            text-align: center;
+            margin-top: 20px;
+            color: #666;
+            font-size: 14px;
+        }
+        .island-filter {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .island-filter button {
+            margin: 5px;
+            padding: 8px 16px;
+            border: none;
+            border-radius: 5px;
+            background: #e0e0e0;
+            cursor: pointer;
+        }
+        .island-filter button.active {
+            background: #4daf4a;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 class="plot-title">Compound Analysis: Lipinski Rule Violations vs Pa Values</h1>
+        
+        <div class="island-filter">
+            <button class="filter-btn active" data-island="all">All Islands</button>
+            <button class="filter-btn" data-island="Kalimantan">Kalimantan</button>
+            <button class="filter-btn" data-island="Sulawesi">Sulawesi</button>
+            <button class="filter-btn" data-island="Jawa">Jawa</button>
+            <button class="filter-btn" data-island="Sumatera">Sumatera</button>
+            <button class="filter-btn" data-island="Maluku">Maluku</button>
+            <button class="filter-btn" data-island="Papua">Papua</button>
+            <button class="filter-btn" data-island="No Island Specified">No Island Specified</button>
+        </div>
+        
+        <div id="scatter-plot"></div>
+        <p class="instructions">💡 Hover over points to see details | Click points for more information | Use buttons to filter by island</p>
+    </div>
+
+    <script>
+        // Data from the provided tables with Pa values added
+        const data = [
+            { no: 1, compound: "triterpenoid", island: "", molecularWeight: 552.8, lipinskiViolation: 0, pa: 0.4 },
+            { no: 2, compound: "Piscidinol A", island: "", molecularWeight: 474.7, lipinskiViolation: 0, pa: 0 },
+            { no: 3, compound: "bourjotinolone A", island: "", molecularWeight: 472.7, lipinskiViolation: 0, pa: 0.221 },
+            { no: 4, compound: "WATSONIAN ONE", island: "Kalimantan", molecularWeight: 432.5, lipinskiViolation: 0, pa: 0.221 },
+            { no: 5, compound: "Combretol", island: "", molecularWeight: 388.4, lipinskiViolation: 0, pa: 0.713 },
+            { no: 6, compound: "Kaempferol", island: "", molecularWeight: 286.24, lipinskiViolation: 0, pa: 0.738 },
+            { no: 7, compound: "apigenin", island: "", molecularWeight: 270.24, lipinskiViolation: 0, pa: 0.78 },
+            { no: 8, compound: "wogonin", island: "", molecularWeight: 284.26, lipinskiViolation: 0, pa: 0.756 },
+            { no: 9, compound: "Scholaricine", island: "", molecularWeight: 356.42, lipinskiViolation: 0, pa: 0 },
+            { no: 10, compound: "epischolaricine", island: "", molecularWeight: 356.42, lipinskiViolation: 0, pa: 0 },
+            { no: 11, compound: "Vellesamine", island: "", molecularWeight: 340.42, lipinskiViolation: 0, pa: 0 },
+            { no: 12, compound: "Pichrimine", island: "", molecularWeight: 338.4, lipinskiViolation: 0, pa: 0 },
+            { no: 13, compound: "catechin", island: "Sulawesi", molecularWeight: 290.27, lipinskiViolation: 0, pa: 0.722 },
+            { no: 14, compound: "patuletin", island: "", molecularWeight: 290.27, lipinskiViolation: 0, pa: 0.657 },
+            { no: 15, compound: "patuletin (stereoisomer)", island: "", molecularWeight: 290.27, lipinskiViolation: 0, pa: 0.722 },
+            { no: 16, compound: "luteolin", island: "", molecularWeight: 270.24, lipinskiViolation: 0, pa: 0.777 },
+            { no: 17, compound: "coumaroyldopamine", island: "", molecularWeight: 299.32, lipinskiViolation: 0, pa: 0.677 },
+            { no: 18, compound: "secoisolariciner sinol", island: "Jawa", molecularWeight: 362.42, lipinskiViolation: 0, pa: 0.661 },
+            { no: 19, compound: "Isolariciresinol", island: "", molecularWeight: 360.4, lipinskiViolation: 0, pa: 0.046 },
+            { no: 20, compound: "medioresinol", island: "", molecularWeight: 388.41, lipinskiViolation: 0, pa: 0.584 },
+            { no: 21, compound: "caffeoylquinic", island: "", molecularWeight: 338.31, lipinskiViolation: 1, pa: 0.5 },
+            { no: 22, compound: "coumaroylquinic", island: "", molecularWeight: 354.31, lipinskiViolation: 1, pa: 0.5 },
+            { no: 23, compound: "hydroxy-alpha-sanshool", island: "Sumatera", molecularWeight: 363.38, lipinskiViolation: 0, pa: 0.338 },
+            { no: 24, compound: "Isoeugenol", island: "", molecularWeight: 160.2, lipinskiViolation: 0, pa: 0.893 },
+            { no: 25, compound: "Safrole", island: "", molecularWeight: 162.19, lipinskiViolation: 0, pa: 0.768 },
+            { no: 26, compound: "Elemicin", island: "", molecularWeight: 208.05, lipinskiViolation: 0, pa: 0.695 },
+            { no: 27, compound: "Myristicin", island: "", molecularWeight: 192.21, lipinskiViolation: 0, pa: 0.761 },
+            { no: 28, compound: "Tamarixetin", island: "Maluku", molecularWeight: 316.26, lipinskiViolation: 0, pa: 0.777 },
+            { no: 29, compound: "Irisolone", island: "", molecularWeight: 312.27, lipinskiViolation: 0, pa: 0.904 },
+            { no: 30, compound: "Demethoxycurcumin", island: "Papua", molecularWeight: 338.85, lipinskiViolation: 0, pa: 0.919 },
+            { no: 31, compound: "Lutein", island: "", molecularWeight: 568.87, lipinskiViolation: 0, pa: 0.78 },
+            { no: 32, compound: "Pauletin", island: "", molecularWeight: 332.26, lipinskiViolation: 2, pa: 0.657 },
+            { no: 33, compound: "Lupeol", island: "", molecularWeight: 426.72, lipinskiViolation: 1, pa: 0.354 }
+        ];
+
+        // Process data to handle empty islands
+        data.forEach(d => {
+            d.island = d.island || "No Island Specified";
+            d.displayIsland = d.island === "No Island Specified" ? "Not specified" : d.island;
+        });
+
+        // Set up dimensions and margins
+        const margin = { top: 50, right: 120, bottom: 60, left: 60 };
+        const width = 900 - margin.left - margin.right;
+        const height = 600 - margin.top - margin.bottom;
+
+        // Create SVG
+        const svg = d3.select("#scatter-plot")
+            .append("svg")
+            .attr("width", width + margin.left + margin.right)
+            .attr("height", height + margin.top + margin.bottom)
+            .append("g")
+            .attr("transform", `translate(${margin.left},${margin.top})`);
+
+        // Create tooltip
+        const tooltip = d3.select("body")
+            .append("div")
+            .attr("class", "tooltip")
+            .style("opacity", 0);
+
+        // Define scales
+        const xScale = d3.scaleLinear()
+            .domain([-0.5, 2.5])
+            .range([0, width]);
+
+        const yScale = d3.scaleLinear()
+            .domain([0, 1])
+            .range([height, 0]);
+
+        // Define color scale for islands - distinct colors for each island
+        const islandColors = d3.scaleOrdinal()
+            .domain(["Kalimantan", "Sulawesi", "Jawa", "Sumatera", "Maluku", "Papua", "No Island Specified"])
+            .range(["#FF6B6B", "#4ECDC4", "#45B7D1", "#96CEB4", "#FFEAA7", "#DDA0DD", "#778899"]);
+
+        // Define shape scale for Lipinski violations
+        const shapeScale = d3.scaleOrdinal()
+            .domain([0, 1, 2])
+            .range(["circle", "square", "triangle"]);
+
+        // Add X axis
+        svg.append("g")
+            .attr("transform", `translate(0,${height})`)
+            .call(d3.axisBottom(xScale).tickValues([0, 1, 2]))
+            .append("text")
+            .attr("class", "axis-label")
+            .attr("x", width / 2)
+            .attr("y", 40)
+            .attr("fill", "black")
+            .text("Lipinski Rule Violations");
+
+        // Add Y axis
+        svg.append("g")
+            .call(d3.axisLeft(yScale))
+            .append("text")
+            .attr("class", "axis-label")
+            .attr("transform", "rotate(-90)")
+            .attr("x", -height / 2)
+            .attr("y", -40)
+            .attr("fill", "black")
+            .text("Pa Value");
+
+        // Add quadrant lines - FULL LENGTH
+        svg.append("line")
+            .attr("x1", 0)
+            .attr("y1", yScale(0.7))
+            .attr("x2", width)
+            .attr("y2", yScale(0.7))
+            .attr("stroke", "gray")
+            .attr("stroke-dasharray", "4")
+            .attr("stroke-width", 1);
+
+        svg.append("line")
+            .attr("x1", xScale(0.5))
+            .attr("y1", 0)
+            .attr("x2", xScale(0.5))
+            .attr("y2", height)
+            .attr("stroke", "gray")
+            .attr("stroke-dasharray", "4")
+            .attr("stroke-width", 1);
+
+        // Add quadrant labels - CORRECTED KUADRAN sesuai permintaan
+        // KIRI: No violations (≤0.5), KANAN: Has violations (>0.5)
+        // BAWAH: Low Pa (≤0.7), ATAS: High Pa (>0.7)
+        
+        // Pojok kiri bawah: Low Pa, No violations
+        svg.append("text")
+            .attr("class", "quadrant-label")
+            .attr("x", xScale(0.25))
+            .attr("y", yScale(0.85))
+            .text("Low Pa, No Violations")
+            .style("font-size", "11px")
+            .style("fill", "#2E8B57");
+
+        // Pojok kanan bawah: Low Pa, With violations
+        svg.append("text")
+            .attr("class", "quadrant-label")
+            .attr("x", xScale(1.5))
+            .attr("y", yScale(0.85))
+            .text("Low Pa, With Violations")
+            .style("font-size", "11px")
+            .style("fill", "#CD5C5C");
+
+        // Pojok kanan atas: High Pa, With violations
+        svg.append("text")
+            .attr("class", "quadrant-label")
+            .attr("x", xScale(1.5))
+            .attr("y", yScale(0.3))
+            .text("High Pa, With Violations")
+            .style("font-size", "11px")
+            .style("fill", "#B22222");
+
+        // Pojok kiri atas: High Pa, No violations
+        svg.append("text")
+            .attr("class", "quadrant-label")
+            .attr("x", xScale(0.25))
+            .attr("y", yScale(0.3))
+            .text("High Pa, No Violations")
+            .style("font-size", "11px")
+            .style("fill", "#228B22");
+
+        // Function to draw different shapes
+        function drawShape(selection, shape, size) {
+            selection.each(function(d) {
+                const node = d3.select(this);
+                node.selectAll("*").remove(); // Clear previous shapes
+                
+                switch(shape) {
+                    case "circle":
+                        node.append("circle")
+                            .attr("r", size)
+                            .style("fill", islandColors(d.island))
+                            .style("opacity", 0.8)
+                            .style("stroke", "#333")
+                            .style("stroke-width", 1);
+                        break;
+                    case "square":
+                        node.append("rect")
+                            .attr("x", -size)
+                            .attr("y", -size)
+                            .attr("width", size * 2)
+                            .attr("height", size * 2)
+                            .style("fill", islandColors(d.island))
+                            .style("opacity", 0.8)
+                            .style("stroke", "#333")
+                            .style("stroke-width", 1);
+                        break;
+                    case "triangle":
+                        node.append("path")
+                            .attr("d", d3.symbol().type(d3.symbolTriangle).size(size * 30))
+                            .style("fill", islandColors(d.island))
+                            .style("opacity", 0.8)
+                            .style("stroke", "#333")
+                            .style("stroke-width", 1);
+                        break;
+                }
+            });
+        }
+
+        // Store all dots in a variable for easy filtering
+        let allDots;
+
+        // Function to update the plot based on island filter
+        function updatePlot(selectedIsland) {
+            const filteredData = selectedIsland === "all" 
+                ? data 
+                : data.filter(d => d.island === selectedIsland);
+
+            // Bind data to dots
+            allDots = svg.selectAll(".dot")
+                .data(filteredData, d => d.no);
+
+            // Remove old dots
+            allDots.exit().remove();
+
+            // Add new dots
+            const dotsEnter = allDots.enter()
+                .append("g")
+                .attr("class", "dot")
+                .attr("transform", d => `translate(${xScale(d.lipinskiViolation)},${yScale(d.pa)})`)
+                .style("cursor", "pointer")
+                .on("mouseover", function(event, d) {
+                    tooltip.transition()
+                        .duration(200)
+                        .style("opacity", .9);
+                    tooltip.html(`
+                        <div style="border-left: 4px solid ${islandColors(d.island)}; padding-left: 8px;">
+                            <strong>${d.compound}</strong><br/>
+                            <strong>Island:</strong> ${d.displayIsland}<br/>
+                            <strong>Molecular Weight:</strong> ${d.molecularWeight} g/mol<br/>
+                            <strong>Lipinski Violations:</strong> ${d.lipinskiViolation}<br/>
+                            <strong>Pa Value:</strong> ${d.pa.toFixed(3)}
+                            <br/><br/>
+                            <em>${getQuadrantDescription(d)}</em>
+                        </div>
+                    `)
+                        .style("left", (event.pageX + 10) + "px")
+                        .style("top", (event.pageY - 28) + "px");
+                    
+                    // Highlight the dot
+                    d3.select(this).select("path, circle, rect")
+                        .style("stroke", "#000")
+                        .style("stroke-width", "3px");
+                })
+                .on("mouseout", function(event, d) {
+                    tooltip.transition()
+                        .duration(500)
+                        .style("opacity", 0);
+                    
+                    // Remove highlight
+                    d3.select(this).select("path, circle, rect")
+                        .style("stroke", "#333")
+                        .style("stroke-width", "1px");
+                })
+                .on("click", function(event, d) {
+                    alert(`Clicked on: ${d.compound}\nIsland: ${d.displayIsland}\nMolecular Weight: ${d.molecularWeight} g/mol\nLipinski Violations: ${d.lipinskiViolation}\nPa Value: ${d.pa.toFixed(3)}\n\n${getQuadrantDescription(d)}`);
+                });
+
+            // Draw shapes for new dots
+            dotsEnter.each(function(d) {
+                drawShape(d3.select(this), shapeScale(d.lipinskiViolation), 6);
+            });
+
+            // Update existing dots with transition
+            allDots.transition()
+                .duration(500)
+                .attr("transform", d => `translate(${xScale(d.lipinskiViolation)},${yScale(d.pa)})`);
+
+            // Update counter display
+            updateCounter(filteredData.length, selectedIsland);
+        }
+
+        // Function to get quadrant description
+        function getQuadrantDescription(d) {
+            const hasViolations = d.lipinskiViolation > 0;
+            const highPa = d.pa > 0.7;
+            
+            if (!hasViolations && !highPa) return "Quadrant: Low Pa, No Violations (Good bioavailability)";
+            if (!hasViolations && highPa) return "Quadrant: High Pa, No Violations (Excellent drug candidate)";
+            if (hasViolations && !highPa) return "Quadrant: Low Pa, With Violations (Poor absorption)";
+            if (hasViolations && highPa) return "Quadrant: High Pa, With Violations (May need optimization)";
+        }
+
+        // Function to update compound counter
+        function updateCounter(count, island) {
+            // Remove existing counter
+            svg.selectAll(".counter").remove();
+            
+            // Add new counter
+            svg.append("text")
+                .attr("class", "counter")
+                .attr("x", width / 2)
+                .attr("y", -20)
+                .attr("text-anchor", "middle")
+                .style("font-size", "14px")
+                .style("font-weight", "bold")
+                .style("fill", "#333")
+                .text(`Showing ${count} compounds${island === "all" ? "" : ` from ${island}`}`);
+        }
+
+        // Initial plot
+        updatePlot("all");
+
+        // Add island filter functionality
+        d3.selectAll(".filter-btn").on("click", function() {
+            const island = this.getAttribute("data-island");
+            
+            // Update active button
+            d3.selectAll(".filter-btn").classed("active", false);
+            d3.select(this).classed("active", true);
+            
+            // Update plot
+            updatePlot(island);
+        });
+
+        // Add legend for islands
+        const islandLegend = svg.append("g")
+            .attr("class", "legend")
+            .attr("transform", `translate(${width + 10}, 20)`);
+
+        islandLegend.append("text")
+            .attr("x", 0)
+            .attr("y", -5)
+            .text("Islands:")
+            .style("font-size", "11px")
+            .style("font-weight", "bold");
+
+        const islandLegendData = Array.from(islandColors.domain());
+
+        islandLegend.selectAll("rect")
+            .data(islandLegendData)
+            .enter()
+            .append("rect")
+            .attr("x", 0)
+            .attr("y", (d, i) => i * 18)
+            .attr("width", 12)
+            .attr("height", 12)
+            .style("fill", d => islandColors(d));
+
+        islandLegend.selectAll("text")
+            .data(islandLegendData)
+            .enter()
+            .append("text")
+            .attr("x", 18)
+            .attr("y", (d, i) => i * 18 + 10)
+            .text(d => d)
+            .style("font-size", "10px");
+
+        // Add legend for shapes (Lipinski violations)
+        const shapeLegend = svg.append("g")
+            .attr("class", "legend")
+            .attr("transform", `translate(${width + 10}, 160)`);
+
+        shapeLegend.append("text")
+            .attr("x", 0)
+            .attr("y", -5)
+            .text("Lipinski Violations:")
+            .style("font-size", "11px")
+            .style("font-weight", "bold");
+
+        const shapeLegendData = [
+            { violations: 0, label: "0 violations" },
+            { violations: 1, label: "1 violation" },
+            { violations: 2, label: "2 violations" }
+        ];
+
+        const shapeLegendGroup = shapeLegend.selectAll("g")
+            .data(shapeLegendData)
+            .enter()
+            .append("g")
+            .attr("transform", (d, i) => `translate(0, ${i * 25})`);
+
+        shapeLegendGroup.append("g")
+            .attr("transform", "translate(10, 10)")
+            .each(function(d) {
+                drawShape(d3.select(this), shapeScale(d.violations), 5);
+            });
+
+        shapeLegendGroup.append("text")
+            .attr("x", 25)
+            .attr("y", 13)
+            .text(d => d.label)
+            .style("font-size", "10px");
+
+        // Add quadrant description legend
+        const quadrantLegend = svg.append("g")
+            .attr("class", "legend")
+            .attr("transform", `translate(${width + 10}, 250)`);
+
+        quadrantLegend.append("text")
+            .attr("x", 0)
+            .attr("y", -5)
+            .text("Quadrant Guide:")
+            .style("font-size", "11px")
+            .style("font-weight", "bold");
+
+        const quadrantData = [
+            { color: "#2E8B57", desc: "Low Pa, No Violations" },
+            { color: "#228B22", desc: "High Pa, No Violations" },
+            { color: "#CD5C5C", desc: "Low Pa, With Violations" },
+            { color: "#B22222", desc: "High Pa, With Violations" }
+        ];
+
+        quadrantLegend.selectAll("rect")
+            .data(quadrantData)
+            .enter()
+            .append("rect")
+            .attr("x", 0)
+            .attr("y", (d, i) => i * 18)
+            .attr("width", 12)
+            .attr("height", 12)
+            .style("fill", d => d.color);
+
+        quadrantLegend.selectAll("text")
+            .data(quadrantData)
+            .enter()
+            .append("text")
+            .attr("x", 18)
+            .attr("y", (d, i) => i * 18 + 10)
+            .text(d => d.desc)
+            .style("font-size", "9px");
+    </script>
+</body>
+</html>
